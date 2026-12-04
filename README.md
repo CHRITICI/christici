@@ -58,3 +58,4 @@ pm2 start ecosystem.config.cjs   # wrangler pages dev dist --d1 --local :3000
 - **Status**: ✅ Actif — https://christici.com (custom domain lié)
 - **Compte admin**: `admin@christici.com` (mot de passe communiqué une seule fois à l'utilisateur, jamais commité)
 - **Last Updated**: 2026-08-28
+3. Updated for MLH Global Hack Week: Open Source Week (December 2026).
