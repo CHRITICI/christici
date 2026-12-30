@@ -36,3 +36,4 @@ lerna-debug.log*
 .wrangler/
 dist/
 .dev.vars
+data/
