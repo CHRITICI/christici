@@ -26,7 +26,7 @@ export function MediasPage() {
         </div>
       </section>
 
-      <script defer src="/static/pages/medias.js"></script>
+      <script defer src="/static/pages/medias.js?v=20261230"></script>
     </>
   )
 }

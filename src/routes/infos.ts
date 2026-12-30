@@ -10,7 +10,6 @@ function paginate(c: { req: { query: (k: string) => string | undefined } }) {
 }
 
 // ===== Événements =====
-// GET /api/infos/events?type= &city= &upcoming=1 &limit= &page=
 infos.get('/events', async (c) => {
   const q = c.req.query()
   const { limit, page, offset } = paginate(c)
@@ -20,7 +19,6 @@ infos.get('/events', async (c) => {
 
   if (q.type) { where += ' AND event_type = ?'; params.push(q.type) }
   if (q.city) { where += ' AND city = ?'; params.push(q.city) }
-  // Par défaut : uniquement les événements à venir
   if (q.upcoming !== '0') {
     where += " AND date(start_date) >= date('now')"
   }
@@ -37,9 +35,28 @@ infos.get('/events', async (c) => {
 })
 
 infos.get('/events/:slug', async (c) => {
-  const item = await c.env.DB.prepare('SELECT * FROM events WHERE slug = ? AND published = 1').bind(c.req.param('slug')).first()
+  const item = await c.env.DB.prepare('SELECT * FROM events WHERE slug = ? AND published = 1').bind(c.req.param('slug')).first<any>()
   if (!item) return c.json({ error: 'Événement introuvable' }, 404)
-  return c.json({ item })
+
+  const date = String(item.start_date || '').slice(0, 10)
+  const sess = await c.env.DB
+    .prepare("SELECT headcount, reserved_seats FROM capacity_sessions WHERE target_type = 'event' AND target_id = ? AND occurrence_date = ?")
+    .bind(item.id, date)
+    .first<{ headcount: number; reserved_seats: number }>()
+  const headcount = Number(sess?.headcount ?? 0)
+  const reserved = Number(sess?.reserved_seats ?? 0)
+  const cap = item.capacity != null ? Number(item.capacity) : null
+
+  return c.json({
+    item,
+    capacity_status: {
+      occurrence_date: date,
+      capacity: cap,
+      headcount,
+      reserved_seats: reserved,
+      remaining: cap != null ? Math.max(0, cap - headcount - reserved) : null,
+    },
+  })
 })
 
 // ===== Actualités =====

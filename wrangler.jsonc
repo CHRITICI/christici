@@ -14,5 +14,11 @@
       "database_name": "christici-production",
       "database_id": "00000000-0000-0000-0000-000000000000"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "christici-media"
+    }
   ]
 }

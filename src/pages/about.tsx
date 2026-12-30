@@ -100,7 +100,25 @@ export function AboutPage() {
             </li>
           </ol>
           <div class="text-center mt-10">
-            <a href="/inscription" class="btn-hero-primary inline-flex"><i class="fas fa-user-plus mr-2"></i>Je m'inscris maintenant</a>
+            <a href="/collecte" class="btn-hero-primary inline-flex mr-2 mb-2"><i class="fas fa-circle-plus mr-2"></i>Collecter une fiche</a>
+            <a href="/contacts" class="btn-hero-secondary inline-flex mb-2"><i class="fas fa-envelope mr-2"></i>Nous contacter</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="max-w-4xl mx-auto px-4 sm:px-6 pb-16">
+        <div class="detail-card grid sm:grid-cols-2 gap-6">
+          <div>
+            <h3 class="detail-title">Coordonnées Christici</h3>
+            <p class="text-sm text-slate-600">769, Rue de Pya, Djidjolé, Lomé-Togo</p>
+            <p class="text-sm text-slate-600 mt-1">Tél. : (+228) 23 20 41 73 · Cel. : (+228) 91 07 25 62</p>
+            <p class="text-sm text-slate-600 mt-1">Email : christici2016@gmail.com</p>
+          </div>
+          <div>
+            <h3 class="detail-title">Application Android (PWA)</h3>
+            <p class="text-sm text-slate-600">
+              Christici peut être installé directement sur votre téléphone Android depuis Chrome (« Ajouter à l'écran d'accueil ») pour collecter des fiches et consulter l'annuaire même hors connexion.
+            </p>
           </div>
         </div>
       </section>

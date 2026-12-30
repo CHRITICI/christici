@@ -5,7 +5,9 @@
     "dev": "vite",
     "start": "node --no-warnings server.mjs",
     "dev:sandbox": "wrangler pages dev dist --d1=christici-production --local --ip 0.0.0.0 --port 3000",
-    "build": "vite build",
+    "build:vendor": "node tools/copy_vendor.mjs",
+    "build:css": "npx @tailwindcss/cli -i src/styles/tailwind.css -o public/static/tailwind.css --minify",
+    "build": "npm run build:vendor && npm run build:css && vite build",
     "preview": "wrangler pages dev dist",
     "deploy": "npm run build && wrangler pages deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
@@ -20,8 +22,12 @@
     "hono": "^4.13.5"
   },
   "devDependencies": {
+    "@fortawesome/fontawesome-free": "^7.3.1",
     "@hono/vite-build": "^1.11.1",
     "@hono/vite-dev-server": "^0.26.1",
+    "@tailwindcss/cli": "^4.3.5",
+    "leaflet": "^1.9.4",
+    "tailwindcss": "^4.3.5",
     "vite": "^8.1.4",
     "wrangler": "^4.110.0"
   },

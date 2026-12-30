@@ -58,7 +58,7 @@ export function DirectoryPage({ grp, title, subtitle, icon }: DirectoryPageProps
         </div>
       </section>
 
-      <script defer src="/static/pages/directory.js" data-grp={grp}></script>
+      <script defer src="/static/pages/directory.js?v=20261230" data-grp={grp}></script>
     </>
   )
 }

@@ -58,7 +58,7 @@ export function InfosPage() {
         </div>
       </section>
 
-      <script defer src="/static/pages/infos.js"></script>
+      <script defer src="/static/pages/infos.js?v=20261230"></script>
     </>
   )
 }

@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@source "../pages";
+@source "../renderer.tsx";
+@source "../index.tsx";
+@source "../../public/static";

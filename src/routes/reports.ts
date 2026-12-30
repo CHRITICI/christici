@@ -1,10 +1,10 @@
-// Signalements d'erreurs et revendications de fiches (publics, sans compte requis)
+// Signalements d'erreurs et revendications de fiches (idempotents via client_uuid)
 import { Hono } from 'hono'
 import type { Bindings, AppVariables } from '../types'
 
 const app = new Hono<{ Bindings: Bindings; Variables: AppVariables }>()
 
-const REPORT_ENTITY_TYPES = ['church', 'directory', 'profile', 'event', 'news', 'job', 'publication', 'media', 'other']
+const REPORT_ENTITY_TYPES = ['church', 'directory', 'profile', 'event', 'news', 'job', 'publication', 'media', 'testimony', 'radio', 'other']
 const CLAIM_ENTITY_TYPES = ['church', 'directory', 'profile']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
@@ -16,8 +16,15 @@ app.post('/reports', async (c) => {
   } catch {
     return c.json({ error: 'Corps de requête invalide (JSON attendu)' }, 400)
   }
+
+  const clientUuid = String(body.client_uuid ?? '').trim().slice(0, 80) || null
+  if (clientUuid) {
+    const dup = await c.env.DB.prepare('SELECT id FROM reports WHERE client_uuid = ?').bind(clientUuid).first<{ id: number }>()
+    if (dup) return c.json({ ok: true, id: dup.id, duplicate: true }, 200)
+  }
+
   const entityType = String(body.entity_type ?? '').trim()
-  const entityId = body.entity_id != null ? Number(body.entity_id) : null
+  const entityId = body.entity_id != null && body.entity_id !== '' ? Number(body.entity_id) : null
   const reason = String(body.reason ?? '').trim()
   const details = String(body.details ?? '').trim() || null
   const reporterEmail = String(body.reporter_email ?? '').trim() || null
@@ -34,12 +41,13 @@ app.post('/reports', async (c) => {
     return c.json({ error: 'Adresse email invalide' }, 400)
 
   const user = c.get('user')
+  const dbEntityType = ['testimony', 'radio'].includes(entityType) ? 'other' : entityType
   const result = await c.env.DB
     .prepare(
-      `INSERT INTO reports (entity_type, entity_id, reason, details, reporter_email, user_id)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO reports (entity_type, entity_id, reason, details, reporter_email, user_id, client_uuid)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-    .bind(entityType, entityId, reason, details, reporterEmail, user ? user.id : null)
+    .bind(dbEntityType, entityId, reason, details, reporterEmail, user ? user.id : null, clientUuid)
     .run()
 
   return c.json({ ok: true, id: result.meta.last_row_id }, 201)
@@ -53,6 +61,13 @@ app.post('/claims', async (c) => {
   } catch {
     return c.json({ error: 'Corps de requête invalide (JSON attendu)' }, 400)
   }
+
+  const clientUuid = String(body.client_uuid ?? '').trim().slice(0, 80) || null
+  if (clientUuid) {
+    const dup = await c.env.DB.prepare('SELECT id FROM claims WHERE client_uuid = ?').bind(clientUuid).first<{ id: number }>()
+    if (dup) return c.json({ ok: true, id: dup.id, duplicate: true }, 200)
+  }
+
   const entityType = String(body.entity_type ?? 'church').trim()
   const entityId = Number(body.entity_id)
   const contactName = String(body.contact_name ?? '').trim()
@@ -72,12 +87,10 @@ app.post('/claims', async (c) => {
   if (message && message.length > 2000)
     return c.json({ error: 'Le message est trop long (2000 caractères max)' }, 400)
 
-  // Vérifier que la fiche existe réellement (pas de revendication sur du vide)
   const table = entityType === 'church' ? 'churches' : entityType === 'directory' ? 'directory_entries' : 'profiles'
   const exists = await c.env.DB.prepare(`SELECT id FROM ${table} WHERE id = ?`).bind(entityId).first()
   if (!exists) return c.json({ error: "Cette fiche n'existe pas" }, 404)
 
-  // Un seul dossier en attente par fiche
   const pending = await c.env.DB
     .prepare("SELECT id FROM claims WHERE entity_type = ? AND entity_id = ? AND status = 'pending'")
     .bind(entityType, entityId)
@@ -88,10 +101,10 @@ app.post('/claims', async (c) => {
   const user = c.get('user')
   const result = await c.env.DB
     .prepare(
-      `INSERT INTO claims (entity_type, entity_id, user_id, contact_name, contact_email, contact_phone, role_in_entity, message)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO claims (entity_type, entity_id, user_id, contact_name, contact_email, contact_phone, role_in_entity, message, client_uuid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .bind(entityType, entityId, user ? user.id : null, contactName, contactEmail, contactPhone, roleInEntity, message)
+    .bind(entityType, entityId, user ? user.id : null, contactName, contactEmail, contactPhone, roleInEntity, message, clientUuid)
     .run()
 
   return c.json({ ok: true, id: result.meta.last_row_id }, 201)

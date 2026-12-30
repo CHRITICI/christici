@@ -36,7 +36,7 @@ export function SearchPage() {
         </div>
       </section>
 
-      <script defer src="/static/pages/search.js"></script>
+      <script defer src="/static/pages/search.js?v=20261230"></script>
     </>
   )
 }

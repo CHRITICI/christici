@@ -7,14 +7,17 @@ import worker from './dist/_worker.js'
 const PORT = Number(process.env.PORT || 3000)
 const HOST = process.env.HOST || '0.0.0.0'
 const DB_PATH = process.env.DATABASE_PATH || path.resolve('data/christici.db')
+const R2_DIR = process.env.R2_DIR || path.resolve('data/r2')
 const MIGRATIONS_DIR = path.resolve('migrations')
 const STATIC_ROOTS = [path.resolve('dist/static'), path.resolve('public/static')]
+const PUBLIC_ROOTS = [path.resolve('dist'), path.resolve('public')]
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -147,6 +150,74 @@ function createD1(sqlite) {
   }
 }
 
+// Emulation R2 locale sur disque (data/r2/) pour conserver la parité Workers/DeployXA
+function createLocalR2(baseDir) {
+  fs.mkdirSync(baseDir, { recursive: true })
+  return {
+    async put(key, value, options = {}) {
+      const safeKey = String(key).replace(/^\/+/, '')
+      const target = path.resolve(baseDir, safeKey)
+      if (target !== baseDir && !target.startsWith(baseDir + path.sep)) {
+        throw new Error('Invalid R2 key')
+      }
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      const buf = value instanceof ArrayBuffer ? Buffer.from(value) : Buffer.from(value)
+      fs.writeFileSync(target, buf)
+      fs.writeFileSync(target + '.meta.json', JSON.stringify(options.httpMetadata || {}))
+      return { key: safeKey, size: buf.byteLength }
+    },
+    async get(key) {
+      const safeKey = String(key).replace(/^\/+/, '')
+      const target = path.resolve(baseDir, safeKey)
+      if (target !== baseDir && !target.startsWith(baseDir + path.sep)) return null
+      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return null
+      const buf = fs.readFileSync(target)
+      let httpMetadata = {}
+      try {
+        if (fs.existsSync(target + '.meta.json')) {
+          httpMetadata = JSON.parse(fs.readFileSync(target + '.meta.json', 'utf8'))
+        }
+      } catch {}
+      return {
+        key: safeKey,
+        body: new Uint8Array(buf),
+        httpMetadata,
+      }
+    },
+  }
+}
+
+const ROOT_PWA_FILES = new Set(['/sw.js', '/manifest.webmanifest', '/favicon.ico'])
+
+function tryServeRootPwa(pathname, method, res) {
+  if (!ROOT_PWA_FILES.has(pathname)) return false
+  if (method !== 'GET' && method !== 'HEAD') {
+    res.writeHead(405)
+    res.end()
+    return true
+  }
+  const rel = pathname.slice(1)
+  for (const root of PUBLIC_ROOTS) {
+    const resolved = path.resolve(root, rel)
+    if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+      const ext = path.extname(resolved).toLowerCase()
+      const data = fs.readFileSync(resolved)
+      const headers = {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Content-Length': data.length,
+        'Cache-Control': pathname === '/sw.js' ? 'no-cache, no-store, must-revalidate' : 'public, max-age=3600',
+      }
+      if (pathname === '/sw.js') {
+        headers['Service-Worker-Allowed'] = '/'
+      }
+      res.writeHead(200, headers)
+      res.end(method === 'HEAD' ? undefined : data)
+      return true
+    }
+  }
+  return false
+}
+
 function tryServeStatic(pathname, method, res) {
   if (!pathname.startsWith('/static/')) return false
   if (method !== 'GET' && method !== 'HEAD') {
@@ -167,10 +238,11 @@ function tryServeStatic(pathname, method, res) {
       const ext = path.extname(resolved).toLowerCase()
       const contentType = MIME_TYPES[ext] || 'application/octet-stream'
       const data = fs.readFileSync(resolved)
+      const isMutableAsset = ext === '.css' || ext === '.js' || ext === '.mjs'
       res.writeHead(200, {
         'Content-Type': contentType,
         'Content-Length': data.length,
-        'Cache-Control': 'public, max-age=3600',
+        'Cache-Control': isMutableAsset ? 'public, max-age=0, must-revalidate' : 'public, max-age=86400',
       })
       res.end(method === 'HEAD' ? undefined : data)
       return true
@@ -193,6 +265,7 @@ function readRequestBody(req) {
 
 const sqlite = initDatabase(DB_PATH)
 const DB = createD1(sqlite)
+const MEDIA_BUCKET = createLocalR2(R2_DIR)
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -200,6 +273,9 @@ const server = http.createServer(async (req, res) => {
     const host = req.headers.host || `127.0.0.1:${PORT}`
     const url = new URL(req.url || '/', `${proto}://${host}`)
 
+    if (tryServeRootPwa(url.pathname, req.method || 'GET', res)) {
+      return
+    }
     if (tryServeStatic(url.pathname, req.method || 'GET', res)) {
       return
     }
@@ -223,7 +299,7 @@ const server = http.createServer(async (req, res) => {
       body: hasBody && body && body.length > 0 ? body : undefined,
     })
 
-    const response = await worker.fetch(request, { DB }, {
+    const response = await worker.fetch(request, { DB, MEDIA_BUCKET }, {
       waitUntil() {},
       passThroughOnException() {},
     })

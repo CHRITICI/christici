@@ -2,10 +2,12 @@
 
 export type MediaType = 'video' | 'music' | 'image' | 'article'
 export type CategoryGroup = 'organisation' | 'profil' | 'affaire'
+export type EntityStatus = 'a_verifier' | 'verifiee' | 'signalee'
 
 export interface MediaItem {
   id: number
   type: MediaType
+  category?: string
   title: string
   slug: string
   description: string | null
@@ -13,6 +15,15 @@ export interface MediaItem {
   media_url: string | null
   body: string | null
   metadata: string // JSON sérialisé
+  speaker_name?: string | null
+  church_id?: number | null
+  scripture_ref?: string | null
+  language?: string | null
+  duration_label?: string | null
+  is_clip_of_day?: number
+  status?: EntityStatus
+  source?: string | null
+  source_ref?: string | null
   featured: number
   published: number
   created_at: string
@@ -43,11 +54,23 @@ export interface Church {
   phone: string | null
   email: string | null
   website: string | null
+  blog_url?: string | null
   latitude: number | null
   longitude: number | null
   pastor_name: string | null
+  pastor_title?: string | null
+  pastor_phone?: string | null
   service_times: string | null
   image_url: string | null
+  capacity?: number | null
+  allow_rsvp?: number
+  capacity_source?: string | null
+  capacity_updated_at?: string | null
+  status?: EntityStatus
+  source?: string | null
+  source_ref?: string | null
+  verified_at?: string | null
+  claimed_by?: number | null
   featured: number
   published: number
   created_at: string
@@ -68,11 +91,18 @@ export interface DirectoryEntry {
   phone: string | null
   email: string | null
   website: string | null
+  blog_url?: string | null
   social_links: string
   latitude: number | null
   longitude: number | null
   opening_hours: string | null
   image_url: string | null
+  capacity?: number | null
+  status?: EntityStatus
+  source?: string | null
+  source_ref?: string | null
+  verified_at?: string | null
+  claimed_by?: number | null
   featured: number
   published: number
   created_at: string
@@ -97,8 +127,14 @@ export interface Profile {
   phone: string | null
   email: string | null
   website: string | null
+  blog_url?: string | null
   photo_url: string | null
   available: number
+  status?: EntityStatus
+  source?: string | null
+  source_ref?: string | null
+  verified_at?: string | null
+  claimed_by?: number | null
   featured: number
   published: number
   created_at: string
@@ -118,11 +154,19 @@ export interface EventItem {
   start_date: string
   end_date: string | null
   location_name: string | null
+  address?: string | null
   city: string | null
   region: string | null
   country: string
   organizer: string | null
+  website?: string | null
   image_url: string | null
+  capacity?: number | null
+  church_id?: number | null
+  created_by?: number | null
+  rsvp_enabled?: number
+  latitude?: number | null
+  longitude?: number | null
   featured: number
   published: number
   created_at: string
@@ -171,8 +215,20 @@ export interface PublicationItem {
   created_at: string
 }
 
-// ===== Statuts de vérification des fiches (données réelles) =====
-export type EntityStatus = 'a_verifier' | 'verifiee' | 'signalee'
+export interface ServiceSlot {
+  id: number
+  church_id: number
+  label: string
+  day_of_week: number
+  start_time: string
+  end_time: string | null
+  language: string | null
+  capacity: number | null
+  rsvp_enabled: number
+  active: number
+  created_at: string
+  updated_at: string
+}
 
 export interface User {
   id: number
@@ -217,6 +273,7 @@ export interface Country {
 
 export type Bindings = {
   DB: D1Database
+  MEDIA_BUCKET?: R2Bucket
 }
 
 // Variables injectées par les middlewares (utilisateur courant)

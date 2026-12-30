@@ -68,6 +68,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 export async function createSession(db: D1Database, userId: number): Promise<string> {
   const token = randomToken()
   const expires = new Date(Date.now() + SESSION_TTL_HOURS * 3600 * 1000).toISOString()
+  await db.prepare("DELETE FROM sessions WHERE datetime(expires_at) <= datetime('now')").run()
   await db
     .prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)')
     .bind(token, userId, expires)
@@ -76,9 +77,11 @@ export async function createSession(db: D1Database, userId: number): Promise<str
 }
 
 export function setSessionCookie(c: Context, token: string): void {
+  const forwarded = (c.req.header('x-forwarded-proto') || '').toLowerCase()
+  const isSecure = c.req.url.startsWith('https://') || forwarded === 'https'
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: true,
+    secure: isSecure,
     sameSite: 'Lax',
     path: '/',
     maxAge: SESSION_TTL_HOURS * 3600,
